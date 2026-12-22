@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haus Jasmin – Floorplan-Dashboard</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#0a0f0d;color:#e8f2ec;
+       padding:14px;display:flex;justify-content:center}
+  .tablet{width:100%;max-width:940px;background:#0e1714;border:3px solid #1d2b25;border-radius:26px;
+          padding:16px 16px 20px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+  .top{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 12px}
+  .top .h{font-size:1.05rem;font-weight:700;letter-spacing:.3px}
+  .top .h small{display:block;font-weight:400;color:#7f9c8e;font-size:.72rem;letter-spacing:.02em}
+  .clock{font-variant-numeric:tabular-nums;color:#9fe0bb;font-weight:600;font-size:1.05rem}
+  .tabs{display:flex;gap:8px;padding:0 6px 12px}
+  .tab{flex:1;text-align:center;padding:9px;border-radius:12px;background:#15241d;color:#9fb6aa;
+       font-weight:600;font-size:.9rem;cursor:pointer;border:1px solid #223229;user-select:none}
+  .tab.active{background:#1f4532;color:#b8f0cf;border-color:#3f7d5b}
+  .stage{position:relative;background:#0b1511;border:1px solid #1b2a23;border-radius:16px;padding:8px}
+  svg{display:block;width:100%;height:auto}
+  .wall{fill:#28443a}
+  .room{fill:#162019;stroke:#2b3c33;stroke-width:1.5;transition:fill .35s}
+  .room.lit{fill:#3a3417}
+  .rlabel{fill:#8fb0a0;font-size:12px;font-weight:600}
+  .rsize{fill:#5e7769;font-size:9.5px}
+  .stair{fill:#44627b;font-size:10px;font-weight:700}
+  .roof{fill:#0d1512;stroke:#1b2a23;stroke-width:1.5;stroke-dasharray:5 5}
+  .rooftext{fill:#3c5247;font-size:10px}
+  .chip{stroke:#0b1511;stroke-width:2;cursor:pointer}
+  .ic{font-size:13px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .dev{cursor:pointer}
+  .dev.info{cursor:default}
+  .temp{fill:#bcd6c8;font-size:8.5px;text-anchor:middle;pointer-events:none}
+  .scenes{display:flex;flex-wrap:wrap;gap:8px;padding:12px 6px 2px}
+  .scene{background:#15241d;border:1px solid #223229;color:#bcd6c8;border-radius:11px;
+         padding:8px 12px;font-size:.8rem;font-weight:600;cursor:pointer;flex:1 1 auto;text-align:center}
+  .scene:active{background:#1f4532}
+  .legend{display:flex;flex-wrap:wrap;gap:10px 14px;color:#89a295;font-size:.72rem;padding:12px 8px 0}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .ld{width:10px;height:10px;border-radius:50%;display:inline-block}
+  /* camera modal */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal.show{display:flex}
+  .cam{width:min(88vw,420px);background:#0e1714;border:1px solid #2b3c33;border-radius:16px;padding:14px}
+  .cam h4{font-size:.95rem;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .cam .x{cursor:pointer;color:#9fb6aa;font-size:1.2rem;line-height:1}
+  .feed{aspect-ratio:16/10;border-radius:10px;background:
+        repeating-linear-gradient(0deg,#10201a,#10201a 2px,#122219 2px,#122219 4px),
+        radial-gradient(circle at 50% 40%,#1c3a2c,#0c1612);
+        display:flex;align-items:center;justify-content:center;color:#6f9c86;font-size:.85rem;position:relative;overflow:hidden}
+  .feed .rec{position:absolute;top:8px;left:10px;color:#ff6b6b;font-size:.7rem;font-weight:700;display:flex;gap:5px;align-items:center}
+  .feed .rec b{width:8px;height:8px;border-radius:50%;background:#ff6b6b;display:inline-block;animation:bl 1.4s infinite}
+  @keyframes bl{50%{opacity:.25}}
+  .hint{color:#6f8a7e;font-size:.74rem;padding:10px 8px 0;line-height:1.4}
+</style>
+</head>
+<body>
+<div class="tablet">
+  <div class="top">
+    <div class="h">Haus Jasmin<small>Home Assistant · Floorplan</small></div>
+    <div class="clock" id="clock">--:--</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-f="eg" onclick="showFloor('eg')">Erdgeschoss</div>
+    <div class="tab" data-f="og" onclick="showFloor('og')">Obergeschoss</div>
+  </div>
+
+  <div class="stage">
+    <!-- ERDGESCHOSS -->
+    <svg id="svg-eg" viewBox="0 0 1000 520" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="warm" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffd98a" stop-opacity=".55"/>
+          <stop offset="100%" stop-color="#ffd98a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect x="8" y="8" width="984" height="504" rx="14" class="wall"/>
+      <rect id="room-gar" class="room" x="20" y="20" width="300" height="480" rx="5"/>
+      <rect id="room-gae" class="room" x="332" y="20" width="340" height="232" rx="5"/>
+      <rect id="room-har" class="room" x="332" y="264" width="150" height="120" rx="5"/>
+      <rect id="room-wc"  class="room" x="332" y="392" width="150" height="108" rx="5"/>
+      <rect id="room-flr" class="room" x="492" y="264" width="180" height="236" rx="5"/>
+      <rect id="room-wke" class="room" x="682" y="20" width="220" height="480" rx="5"/>
+      <rect id="room-ter" class="roof" x="912" y="20" width="78" height="480" rx="5"/>
+      <text class="rlabel" x="34" y="40">Garage</text><text class="rsize" x="34" y="54">44 m²</text>
+      <text class="rlabel" x="346" y="40">Gäste</text><text class="rsize" x="346" y="54">18 m²</text>
+      <text class="rlabel" x="344" y="284">HAR</text><text class="rsize" x="344" y="298">15 m²</text>
+      <text class="rlabel" x="344" y="412">WC</text><text class="rsize" x="344" y="426">7 m²</text>
+      <text class="rlabel" x="506" y="284">Flur</text><text class="rsize" x="506" y="298">14 m²</text>
+      <text class="stair" x="506" y="470">▲ Treppe</text>
+      <text class="rlabel" x="696" y="40">Wohnen / Kochen / Essen</text><text class="rsize" x="696" y="54">48 m² · offen</text>
+      <text class="rooftext" x="918" y="258" transform="rotate(90 918 258)">Terrasse</text>
+      <g class="pools" id="pools-eg"></g>
+      <g id="dev-eg"></g>
+    </svg>
+
+    <!-- OBERGESCHOSS -->
+    <svg id="svg-og" viewBox="0 0 1000 520" xmlns="http://www.w3.org/2000/svg" style="display:none">
+      <defs>
+        <radialGradient id="warm2" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffd98a" stop-opacity=".55"/>
+          <stop offset="100%" stop-color="#ffd98a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect x="8" y="8" width="984" height="504" rx="14" class="wall"/>
+      <rect id="room-bad"   class="room" x="18"  y="18"  width="300" height="232" rx="5"/>
+      <rect id="room-sa"    class="room" x="330" y="18"  width="420" height="232" rx="5"/>
+      <rect id="room-gae2"  class="room" x="762" y="18"  width="220" height="232" rx="5"/>
+      <rect id="room-flo"   class="room" x="18"  y="262" width="300" height="240" rx="5"/>
+      <rect id="room-kind1" class="room" x="330" y="262" width="250" height="240" rx="5"/>
+      <rect id="room-abs"   class="room" x="592" y="262" width="158" height="240" rx="5"/>
+      <rect id="room-kind2" class="room" x="762" y="262" width="220" height="240" rx="5"/>
+      <text class="rlabel" x="32" y="40">Bad</text><text class="rsize" x="32" y="54">14 m²</text>
+      <text class="rlabel" x="344" y="40">Schlafen / Ankleide</text><text class="rsize" x="344" y="54">26 m²</text>
+      <text class="rlabel" x="776" y="40">Gäste</text><text class="rsize" x="776" y="54">11 m²</text>
+      <text class="rlabel" x="32" y="284">Flur</text><text class="rsize" x="32" y="298">16 m²</text>
+      <text class="stair" x="32" y="476">▼ Treppe</text>
+      <text class="rlabel" x="344" y="284">Kind 1 · Theo</text><text class="rsize" x="344" y="298">15 m²</text>
+      <text class="rlabel" x="604" y="284">Abstell</text><text class="rsize" x="604" y="298">3 m²</text>
+      <text class="rlabel" x="776" y="284">Kind 2</text><text class="rsize" x="776" y="298">16 m²</text>
+      <g class="pools" id="pools-og"></g>
+      <g id="dev-og"></g>
+    </svg>
+  </div>
+
+  <div class="scenes">
+    <div class="scene" onclick="allLights(true)">💡 Alle an</div>
+    <div class="scene" onclick="allLights(false)">🌙 Alle aus</div>
+    <div class="scene" onclick="allRoll(true)">▲ Rollläden hoch</div>
+    <div class="scene" onclick="allRoll(false)">▼ Rollläden runter</div>
+    <div class="scene" onclick="goodNight()">😴 Gute Nacht</div>
+  </div>
+
+  <div class="legend">
+    <span><i class="ld" style="background:#ffd54a"></i>Licht</span>
+    <span><i class="ld" style="background:#a78bfa"></i>Rollladen</span>
+    <span><i class="ld" style="background:#60a5fa"></i>Klima</span>
+    <span><i class="ld" style="background:#94a3b8"></i>Fenster/Tür</span>
+    <span><i class="ld" style="background:#34d399"></i>Bewegung</span>
+    <span><i class="ld" style="background:#22d3ee"></i>Alexa</span>
+    <span><i class="ld" style="background:#38bdf8"></i>Wasser</span>
+    <span><i class="ld" style="background:#fb923c"></i>Heizung</span>
+    <span><i class="ld" style="background:#f87171"></i>Kamera</span>
+  </div>
+  <p class="hint">Tippe ein <b>Licht</b> an – der Raum leuchtet auf. <b>Rollladen</b> fährt auf/zu, <b>Kamera</b> öffnet die Vorschau. Dies ist eine funktionsgleiche Vorschau; sobald Home Assistant mit den Shellys läuft, steuert genau diese Oberfläche die echten Geräte.</p>
+</div>
+
+<div class="modal" id="modal" onclick="closeCam(event)">
+  <div class="cam">
+    <h4><span id="camTitle">Kamera</span><span class="x" onclick="closeCam(event,true)">×</span></h4>
+    <div class="feed"><span class="rec"><b></b>REC · LIVE</span><span id="camName">Live-Vorschau</span></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var ICON={light:'💡',roll:'🎚️',klima:'🌡️',window:'🪟',door:'🚪',motion:'🏃',water:'💧',heat:'🔥',alexa:'🗣️',cam:'📹'};
+  var COL ={light:'#2a3a30',roll:'#2d2544',klima:'#13344f',window:'#2b3540',door:'#2b3540',motion:'#123a2a',water:'#0f3348',heat:'#3d2a16',alexa:'#0e3b42',cam:'#3d1a1a'};
+  var ONCOL='#ffd54a';
+  var TEMP={gae:'21°',wc:'22°',wke:'22°',bad:'23°',sa:'20°',kind1:'21°',kind2:'21°',gae2:'20°'};
+  var DEV=[
+    // Erdgeschoss
+    {f:'eg',t:'light',x:120,y:474,room:'gar',on:true},
+    {f:'eg',t:'door',x:166,y:474,room:'gar'},
+    {f:'eg',t:'light',x:360,y:242,room:'gae'},
+    {f:'eg',t:'klima',x:404,y:242,room:'gae'},
+    {f:'eg',t:'window',x:448,y:242,room:'gae'},
+    {f:'eg',t:'light',x:360,y:372,room:'har',on:true},
+    {f:'eg',t:'water',x:404,y:372,room:'har'},
+    {f:'eg',t:'heat',x:448,y:372,room:'har'},
+    {f:'eg',t:'light',x:360,y:482,room:'wc'},
+    {f:'eg',t:'klima',x:404,y:482,room:'wc'},
+    {f:'eg',t:'light',x:512,y:492,room:'flr',on:true},
+    {f:'eg',t:'motion',x:556,y:492,room:'flr'},
+    {f:'eg',t:'door',x:600,y:492,room:'flr'},
+    {f:'eg',t:'light',x:702,y:472,room:'wke'},
+    {f:'eg',t:'roll',x:746,y:472,room:'wke',open:true},
+    {f:'eg',t:'klima',x:790,y:472,room:'wke'},
+    {f:'eg',t:'window',x:834,y:472,room:'wke'},
+    {f:'eg',t:'alexa',x:878,y:472,room:'wke'},
+    // Obergeschoss
+    {f:'og',t:'light',x:44,y:238,room:'bad'},
+    {f:'og',t:'klima',x:88,y:238,room:'bad'},
+    {f:'og',t:'light',x:356,y:238,room:'sa'},
+    {f:'og',t:'roll',x:400,y:238,room:'sa',open:true},
+    {f:'og',t:'klima',x:444,y:238,room:'sa'},
+    {f:'og',t:'window',x:488,y:238,room:'sa'},
+    {f:'og',t:'light',x:788,y:238,room:'gae2'},
+    {f:'og',t:'klima',x:832,y:238,room:'gae2'},
+    {f:'og',t:'window',x:876,y:238,room:'gae2'},
+    {f:'og',t:'light',x:44,y:490,room:'flo',on:true},
+    {f:'og',t:'motion',x:88,y:490,room:'flo'},
+    {f:'og',t:'cam',x:356,y:432,room:'kind1'},
+    {f:'og',t:'light',x:356,y:490,room:'kind1'},
+    {f:'og',t:'klima',x:400,y:490,room:'kind1'},
+    {f:'og',t:'window',x:444,y:490,room:'kind1'},
+    {f:'og',t:'roll',x:488,y:490,room:'kind1',open:true},
+    {f:'og',t:'light',x:618,y:490,room:'abs'},
+    {f:'og',t:'light',x:788,y:490,room:'kind2'},
+    {f:'og',t:'klima',x:832,y:490,room:'kind2'},
+    {f:'og',t:'window',x:876,y:490,room:'kind2'},
+    {f:'og',t:'roll',x:920,y:490,room:'kind2',open:true}
+  ];
+  var SVGNS='http://www.w3.org/2000/svg';
+  function el(n,a){var e=document.createElementNS(SVGNS,n);for(var k in a)e.setAttribute(k,a[k]);return e;}
+
+  DEV.forEach(function(d,i){
+    d.id=i;
+    var layer=document.getElementById('dev-'+d.f);
+    var g=el('g',{'class':'dev'+(d.t==='light'||d.t==='roll'||d.t==='cam'?'':' info'),transform:'translate('+d.x+','+d.y+')'});
+    var c=el('circle',{r:13,'class':'chip',fill:COL[d.t]});
+    if(d.t==='roll') c.setAttribute('stroke', d.open?'#a78bfa':'#6b5bbf');
+    if(d.t==='light'&&d.on){c.setAttribute('fill',ONCOL);}
+    var tx=el('text',{'class':'ic',y:0.5});tx.textContent=ICON[d.t];
+    g.appendChild(c);g.appendChild(tx);
+    if(d.t==='klima'&&TEMP[d.room]){var tp=el('text',{'class':'temp',y:24});tp.textContent=TEMP[d.room];g.appendChild(tp);}
+    if(d.t==='roll'){var rl=el('text',{'class':'temp',y:24});rl.textContent=d.open?'offen':'zu';rl.id='rl-'+i;g.appendChild(rl);}
+    g.onclick=function(){click(d,c);};
+    layer.appendChild(g);
+    d._c=c;
+    if(d.t==='light'&&d.on) setPool(d,true);
+  });
+  // initial room illumination
+  DEV.forEach(function(d){ if(d.t==='light'&&d.on) illum(d.room,true); });
+
+  function illum(room,on){var r=document.getElementById('room-'+room);if(r)r.classList.toggle('lit',on);}
+  function roomHasLightOn(room){return DEV.some(function(d){return d.room===room&&d.t==='light'&&d.on;});}
+  function setPool(d,on){
+    var pools=document.getElementById('pools-'+d.f);
+    var id='pool-'+d.id;
+    var ex=document.getElementById(id);
+    if(on&&!ex){var p=el('circle',{id:id,cx:d.x,cy:d.y,r:72,fill:'url(#warm)'});pools.appendChild(p);}
+    if(!on&&ex)ex.remove();
+  }
+  function click(d,c){
+    if(d.t==='light'){
+      d.on=!d.on;
+      c.setAttribute('fill',d.on?ONCOL:COL.light);
+      setPool(d,d.on);
+      illum(d.room, roomHasLightOn(d.room));
+    } else if(d.t==='roll'){
+      d.open=!d.open;
+      c.setAttribute('stroke',d.open?'#a78bfa':'#6b5bbf');
+      var lab=document.getElementById('rl-'+d.id); if(lab)lab.textContent=d.open?'offen':'zu';
+    } else if(d.t==='cam'){
+      openCam(d);
+    }
+  }
+
+  window.showFloor=function(f){
+    document.getElementById('svg-eg').style.display = f==='eg'?'block':'none';
+    document.getElementById('svg-og').style.display = f==='og'?'block':'none';
+    document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('active',t.dataset.f===f);});
+  };
+  window.allLights=function(on){
+    DEV.forEach(function(d){ if(d.t==='light'){ d.on=on; d._c.setAttribute('fill',on?ONCOL:COL.light); setPool(d,on); } });
+    DEV.forEach(function(d){ if(d.t==='light') illum(d.room, roomHasLightOn(d.room)); });
+  };
+  window.allRoll=function(open){
+    DEV.forEach(function(d){ if(d.t==='roll'){ d.open=open; d._c.setAttribute('stroke',open?'#a78bfa':'#6b5bbf'); var l=document.getElementById('rl-'+d.id); if(l)l.textContent=open?'offen':'zu'; } });
+  };
+  window.goodNight=function(){ allLights(false); allRoll(false); };
+
+  function openCam(d){
+    document.getElementById('camTitle').textContent='Kamera · Theos Zimmer';
+    document.getElementById('camName').textContent='📹 Kind 1 (Theo) – Live';
+    document.getElementById('modal').classList.add('show');
+  }
+  window.closeCam=function(e,force){ if(force||e.target.id==='modal'){ document.getElementById('modal').classList.remove('show'); } };
+
+  function tick(){var n=new Date();document.getElementById('clock').textContent=
+    String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');}
+  tick();setInterval(tick,15000);
+})();
+</script>
+</body>
+</html>
