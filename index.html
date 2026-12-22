@@ -106,14 +106,17 @@
         <stop offset="100%" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs>
       <rect x="8" y="8" width="984" height="504" rx="14" class="wall"/>
       <rect id="room-bad"   class="room" x="18"  y="18"  width="330" height="188" rx="5"/>
-      <rect id="room-sa"    class="room" x="360" y="18"  width="622" height="188" rx="5"/>
+      <rect id="room-schlaf" class="room" x="360" y="18" width="382" height="188" rx="5"/>
+      <rect id="room-ank"    class="room" x="754" y="18" width="228" height="188" rx="5"/>
+      <line x1="748" y1="18" x2="748" y2="126" stroke="#39434f" stroke-width="5" stroke-linecap="round"/>
       <rect id="room-flo"   class="room" x="18"  y="214" width="572" height="136" rx="5"/>
       <rect id="room-gae2"  class="room" x="602" y="214" width="380" height="136" rx="5"/>
       <rect id="room-kind1" class="room" x="18"  y="358" width="330" height="144" rx="5"/>
       <rect id="room-abs"   class="room" x="360" y="358" width="240" height="144" rx="5"/>
       <rect id="room-kind2" class="room" x="602" y="358" width="380" height="144" rx="5"/>
       <text class="rlabel" x="32" y="40">Bad</text><text class="rsize" x="32" y="54">14 m²</text>
-      <text class="rlabel" x="374" y="40">Schlafen / Ankleide</text><text class="rsize" x="374" y="54">26 m²</text>
+      <text class="rlabel" x="374" y="40">Schlafen</text><text class="rsize" x="374" y="54">18 m²</text>
+      <text class="rlabel" x="768" y="40">Ankleide</text><text class="rsize" x="768" y="54">8 m²</text>
       <text class="rlabel" x="32" y="234">Flur</text><text class="rsize" x="32" y="248">16 m²</text>
       <text class="stair" x="32" y="320">▼ Treppe</text>
       <text class="rlabel" x="616" y="234">Gäste</text><text class="rsize" x="616" y="248">11 m²</text>
@@ -158,10 +161,16 @@
   <div class="box">
     <h4><span id="thTitle">Heizung</span><span class="x" onclick="closeTherm(event,true)">×</span></h4>
     <div class="thermo">
+      <div style="font-size:11px;letter-spacing:.08em;color:#9fb0c3;margin:0 0 2px">🌡️ TEMPERATUR</div>
       <div class="big"><span id="thTarget">21.0</span>°</div>
       <div class="now">aktuell <span id="thNow">21.5</span>° · Fußbodenheizung</div>
       <div class="btns"><button onclick="adj(-0.5)">−</button><button onclick="adj(0.5)">+</button></div>
       <div class="mode" id="thMode" onclick="toggleMode()">Heizen: An</div>
+      <div style="font-size:11px;letter-spacing:.08em;color:#9fb0c3;margin:16px 0 2px">💧 LUFTFEUCHTE</div>
+      <div class="big"><span id="thHumT">50</span><span style="font-size:.5em">%</span></div>
+      <div class="now">aktuell <span id="thHumNow">48</span>% rel.</div>
+      <div class="btns"><button onclick="adjHum(-1)">−</button><button onclick="adjHum(1)">+</button></div>
+      <div class="mode" id="thFan" onclick="toggleFan()">Lüftung: Auto</div>
     </div>
   </div>
 </div>
@@ -171,9 +180,12 @@
   var ICON={light:'💡',klima:'🌡️',window:'🪟',door:'🚪',motion:'🏃',water:'💧',heat:'🔥',alexa:'🗣️',cam:'📹'};
   var COL ={light:'#2a3a30',klima:'#13344f',window:'#2b3540',door:'#2b3540',motion:'#123a2a',water:'#0f3348',heat:'#3d2a16',alexa:'#0e3b42',cam:'#3d1a1a'};
   var ONCOL='#ffd54a';
-  var CUR={gae:'21.5',wc:'22.0',wke:'21.8',bad:'23.0',sa:'20.5',kind1:'21.0',kind2:'21.2',gae2:'20.8'};
-  var TGT={gae:21,wc:21,wke:22,bad:23,sa:20,kind1:21,kind2:21,gae2:20};
-  var MODE={}; var ROOMN={gae:'Gäste (EG)',wc:'WC',wke:'Wohnen/Kochen/Essen',bad:'Bad',sa:'Schlafen/Ankleide',kind1:'Kind 1 · Theo',kind2:'Kind 2',gae2:'Gäste (OG)'};
+  var CUR={gae:'21.5',wc:'22.0',wke:'21.8',bad:'23.0',schlaf:'20.5',ank:'20.0',kind1:'21.0',kind2:'21.2',gae2:'20.8'};
+  var TGT={gae:21,wc:21,wke:22,bad:23,schlaf:20,ank:20,kind1:21,kind2:21,gae2:20};
+  var HUM={gae:'45',wc:'55',wke:'47',bad:'60',schlaf:'48',ank:'46',kind1:'49',kind2:'48',gae2:'46'};
+  var HUMT={gae:50,wc:50,wke:50,bad:55,schlaf:50,ank:50,kind1:50,kind2:50,gae2:50};
+  var MODE={}; var FAN={};
+  var ROOMN={gae:'Gäste (EG)',wc:'WC',wke:'Wohnen/Kochen/Essen',bad:'Bad',schlaf:'Schlafen',ank:'Ankleide',kind1:'Kind 1 · Theo',kind2:'Kind 2',gae2:'Gäste (OG)'};
   var DEV=[
     {f:'eg',t:'light',x:120,y:478,room:'gar',on:true},
     {f:'eg',t:'door',x:166,y:478,room:'gar'},
@@ -193,27 +205,29 @@
     {f:'eg',t:'klima',x:796,y:490,room:'wke'},
     {f:'eg',t:'window',x:840,y:490,room:'wke'},
     {f:'eg',t:'alexa',x:884,y:490,room:'wke'},
-    {f:'og',t:'light',x:44,y:238,room:'bad'},
-    {f:'og',t:'klima',x:88,y:238,room:'bad'},
-    {f:'og',t:'light',x:352,y:238,room:'sa'},
-    {f:'og',t:'roll',x:396,y:236,room:'sa',open:true},
-    {f:'og',t:'klima',x:444,y:238,room:'sa'},
-    {f:'og',t:'window',x:492,y:238,room:'sa'},
-    {f:'og',t:'light',x:788,y:238,room:'gae2'},
-    {f:'og',t:'klima',x:832,y:238,room:'gae2'},
-    {f:'og',t:'window',x:876,y:238,room:'gae2'},
-    {f:'og',t:'light',x:44,y:490,room:'flo',on:true},
-    {f:'og',t:'motion',x:88,y:490,room:'flo'},
-    {f:'og',t:'cam',x:356,y:432,room:'kind1'},
-    {f:'og',t:'light',x:352,y:490,room:'kind1'},
-    {f:'og',t:'klima',x:396,y:490,room:'kind1'},
-    {f:'og',t:'window',x:440,y:490,room:'kind1'},
-    {f:'og',t:'roll',x:488,y:490,room:'kind1',open:true},
-    {f:'og',t:'light',x:618,y:490,room:'abs'},
-    {f:'og',t:'light',x:786,y:490,room:'kind2'},
-    {f:'og',t:'klima',x:830,y:490,room:'kind2'},
-    {f:'og',t:'window',x:874,y:490,room:'kind2'},
-    {f:'og',t:'roll',x:918,y:490,room:'kind2',open:true}
+    {f:'og',t:'light',x:44,y:190,room:'bad'},
+    {f:'og',t:'klima',x:92,y:190,room:'bad'},
+    {f:'og',t:'light',x:386,y:190,room:'schlaf'},
+    {f:'og',t:'roll',x:430,y:188,room:'schlaf',open:true},
+    {f:'og',t:'klima',x:478,y:190,room:'schlaf'},
+    {f:'og',t:'window',x:522,y:190,room:'schlaf'},
+    {f:'og',t:'light',x:780,y:190,room:'ank'},
+    {f:'og',t:'klima',x:828,y:190,room:'ank'},
+    {f:'og',t:'light',x:628,y:334,room:'gae2'},
+    {f:'og',t:'klima',x:676,y:334,room:'gae2'},
+    {f:'og',t:'window',x:720,y:334,room:'gae2'},
+    {f:'og',t:'light',x:44,y:334,room:'flo',on:true},
+    {f:'og',t:'motion',x:88,y:334,room:'flo'},
+    {f:'og',t:'cam',x:44,y:430,room:'kind1'},
+    {f:'og',t:'light',x:44,y:486,room:'kind1'},
+    {f:'og',t:'klima',x:92,y:486,room:'kind1'},
+    {f:'og',t:'window',x:136,y:486,room:'kind1'},
+    {f:'og',t:'roll',x:180,y:486,room:'kind1',open:true},
+    {f:'og',t:'light',x:386,y:486,room:'abs'},
+    {f:'og',t:'light',x:628,y:486,room:'kind2'},
+    {f:'og',t:'klima',x:676,y:486,room:'kind2'},
+    {f:'og',t:'window',x:720,y:486,room:'kind2'},
+    {f:'og',t:'roll',x:764,y:486,room:'kind2',open:true}
   ];
   var NS='http://www.w3.org/2000/svg';
   function el(n,a){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);return e;}
@@ -234,7 +248,8 @@
       var c=el('circle',{r:13,'class':'chip',fill:COL.klima});
       var tx=el('text',{'class':'ic',y:0.5}); tx.textContent='🌡️';
       var tp=el('text',{'class':'temp',y:24}); tp.textContent=CUR[d.room]+'°';
-      g.appendChild(c);g.appendChild(tx);g.appendChild(tp);
+      var hu=el('text',{'class':'temp',y:35}); hu.textContent='💧'+HUM[d.room]+'%';
+      g.appendChild(c);g.appendChild(tx);g.appendChild(tp);g.appendChild(hu);
       g.onclick=function(){ openTherm(d.room); };
       layer.appendChild(g);
     } else {
@@ -288,17 +303,23 @@
   window.closeCam=function(e,force){ if(force||e.target.id==='modal') document.getElementById('modal').classList.remove('show'); };
 
   var curRoom=null;
-  window.openTherm=function(room){ curRoom=room; if(MODE[room]===undefined)MODE[room]=true;
-    document.getElementById('thTitle').textContent='Heizung · '+ROOMN[room];
+  window.openTherm=function(room){ curRoom=room; if(MODE[room]===undefined)MODE[room]=true; if(FAN[room]===undefined)FAN[room]=true;
+    document.getElementById('thTitle').textContent='Klima · '+ROOMN[room];
     document.getElementById('thNow').textContent=CUR[room];
+    document.getElementById('thHumNow').textContent=HUM[room];
     renderTherm(); document.getElementById('therm').classList.add('show'); };
   function renderTherm(){
     document.getElementById('thTarget').textContent=TGT[curRoom].toFixed(1);
     var m=document.getElementById('thMode'); var on=MODE[curRoom];
     m.textContent='Heizen: '+(on?'An':'Aus'); m.classList.toggle('off',!on);
+    document.getElementById('thHumT').textContent=HUMT[curRoom];
+    var f=document.getElementById('thFan'); var fo=FAN[curRoom];
+    f.textContent='Lüftung: '+(fo?'Auto':'Aus'); f.classList.toggle('off',!fo);
   }
   window.adj=function(delta){ if(!curRoom)return; TGT[curRoom]=Math.min(28,Math.max(10,TGT[curRoom]+delta)); MODE[curRoom]=true; renderTherm(); };
   window.toggleMode=function(){ MODE[curRoom]=!MODE[curRoom]; renderTherm(); };
+  window.adjHum=function(delta){ if(!curRoom)return; HUMT[curRoom]=Math.min(70,Math.max(30,HUMT[curRoom]+delta)); FAN[curRoom]=true; renderTherm(); };
+  window.toggleFan=function(){ FAN[curRoom]=!FAN[curRoom]; renderTherm(); };
   window.closeTherm=function(e,force){ if(force||e.target.id==='therm') document.getElementById('therm').classList.remove('show'); };
 
   function tick(){var n=new Date();document.getElementById('clock').textContent=
